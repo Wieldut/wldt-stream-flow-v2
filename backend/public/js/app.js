@@ -44,37 +44,192 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // New Stream Form
+    // New Stream Form - Advanced Upload with Progress
+    let uploadedVideoData = null;
+    let uploadXHR = null;
+
+    // Video select box click handler
+    document.getElementById('videoSelectBox').addEventListener('click', () => {
+        document.getElementById('videoInput').click();
+    });
+
+    // Change video button
+    document.getElementById('changeVideoBtn').addEventListener('click', () => {
+        document.getElementById('videoInput').click();
+    });
+
+    // Video input change handler
+    document.getElementById('videoInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const videoPreview = document.getElementById('videoPreview');
+        const videoSelectBox = document.getElementById('videoSelectBox');
+        const uploadProgressBox = document.getElementById('uploadProgressBox');
+        const uploadComplete = document.getElementById('uploadComplete');
+
+        // Show preview
+        videoSelectBox.style.display = 'none';
+        videoPreview.style.display = 'block';
+        uploadProgressBox.style.display = 'block';
+        uploadComplete.style.display = 'none';
+
+        // Display file info
+        document.getElementById('videoFileName').textContent = file.name;
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+        document.getElementById('videoFileSize').textContent = `Ukuran: ${sizeMB} MB`;
+
+        // Start upload immediately
+        uploadVideoFile(file);
+    });
+
+    // Upload video function
+    function uploadVideoFile(file) {
+        const formData = new FormData();
+        formData.append('video', file);
+
+        uploadXHR = new XMLHttpRequest();
+
+        const progressBar = document.getElementById('uploadProgressBar');
+        const progressText = document.getElementById('uploadProgressText');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const uploadSizeText = document.getElementById('uploadSize');
+
+        // Progress tracking
+        uploadXHR.upload.addEventListener('progress', (e) => {
+            if (e.lengthComputable) {
+                const percent = Math.round((e.loaded / e.total) * 100);
+                progressBar.style.width = percent + '%';
+                progressText.textContent = percent + '%';
+
+                const uploadedMB = (e.loaded / (1024 * 1024)).toFixed(2);
+                const totalMB = (e.total / (1024 * 1024)).toFixed(2);
+                uploadSizeText.textContent = `${uploadedMB} MB / ${totalMB} MB`;
+
+                if (percent === 100) {
+                    uploadStatus.textContent = '⏳ Processing...';
+                }
+            }
+        });
+
+        // Upload complete
+        uploadXHR.addEventListener('load', () => {
+            if (uploadXHR.status === 200) {
+                const response = JSON.parse(uploadXHR.responseText);
+                uploadedVideoData = response.data;
+
+                document.getElementById('uploadProgressBox').style.display = 'none';
+                document.getElementById('uploadComplete').style.display = 'block';
+
+                // Enable submit button validation
+                validateForm();
+            } else {
+                alert('❌ Upload gagal! Coba lagi.');
+                resetVideoUpload();
+            }
+        });
+
+        uploadXHR.addEventListener('error', () => {
+            alert('❌ Network error! Periksa koneksi internet.');
+            resetVideoUpload();
+        });
+
+        // Cancel button
+        document.getElementById('cancelUploadBtn').onclick = () => {
+            if (confirm('Batalkan upload video?')) {
+                uploadXHR.abort();
+                resetVideoUpload();
+            }
+        };
+
+        // Send upload request
+        uploadXHR.open('POST', `${API_URL}/upload-video`);
+        uploadXHR.setRequestHeader('Authorization', `Bearer ${TOKEN}`);
+        uploadXHR.send(formData);
+    }
+
+    // Reset video upload
+    function resetVideoUpload() {
+        document.getElementById('videoSelectBox').style.display = 'block';
+        document.getElementById('videoPreview').style.display = 'none';
+        document.getElementById('videoInput').value = '';
+        uploadedVideoData = null;
+        validateForm();
+    }
+
+    // Form validation
+    function validateForm() {
+        const title = document.getElementById('streamTitle').value.trim();
+        const streamKey = document.getElementById('streamKey').value.trim();
+        const startTime = document.getElementById('startTime').value;
+        const endTime = document.getElementById('endTime').value;
+        const videoUploaded = uploadedVideoData !== null;
+
+        const submitBtn = document.getElementById('submitBtn');
+        const formWarning = document.getElementById('formWarning');
+
+        const isValid = title && streamKey && startTime && endTime && videoUploaded;
+
+        if (isValid) {
+            submitBtn.disabled = false;
+            submitBtn.style.opacity = '1';
+            submitBtn.style.cursor = 'pointer';
+            formWarning.style.display = 'none';
+        } else {
+            submitBtn.disabled = true;
+            submitBtn.style.opacity = '0.5';
+            submitBtn.style.cursor = 'not-allowed';
+            formWarning.style.display = 'block';
+        }
+    }
+
+    // Listen to all form inputs for validation
+    document.getElementById('streamTitle').addEventListener('input', validateForm);
+    document.getElementById('streamKey').addEventListener('input', validateForm);
+    document.getElementById('startTime').addEventListener('change', validateForm);
+    document.getElementById('endTime').addEventListener('change', validateForm);
+
+    // Form submit
     document.getElementById('newStreamForm').addEventListener('submit', async (e) => {
         e.preventDefault();
 
+        if (!uploadedVideoData) {
+            alert('❌ Video belum diupload!');
+            return;
+        }
+
         const formData = new FormData(e.target);
+        formData.append('videoPath', uploadedVideoData.path);
+        formData.append('fileName', uploadedVideoData.fileName);
+        formData.append('fileSize', uploadedVideoData.fileSize);
 
         showLoading();
 
         try {
-            const res = await fetch(`${API_URL}/streams`, {
+            const response = await fetch(`${API_URL}/streams`, {
                 method: 'POST',
                 headers: { 'Authorization': `Bearer ${TOKEN}` },
                 body: formData
             });
 
-            const data = await res.json();
+            const data = await response.json();
+            hideLoading();
 
             if (data.success) {
                 alert('✅ Stream berhasil dijadwalkan!');
                 e.target.reset();
+                resetVideoUpload();
                 showPage('dashboard');
                 loadStreams();
             } else {
-                alert('❌ ' + data.message);
+                alert('❌ Error: ' + data.message);
             }
-        } catch (err) {
-            alert('❌ Error: ' + err.message);
-        } finally {
+        } catch (error) {
             hideLoading();
+            alert('❌ Error: ' + error.message);
         }
     });
+
 
     // Channel Form
     document.getElementById('channelForm').addEventListener('submit', async (e) => {

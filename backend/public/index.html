@@ -98,39 +98,112 @@
                     <div id="newStream" class="content-page">
                         <h3>Schedule New Live Stream</h3>
 
+                        <!-- CODINGAN BARU DI SINI -->
                         <form id="newStreamForm" enctype="multipart/form-data">
                             <div class="form-group">
                                 <label>📝 Judul Live:</label>
-                                <input type="text" name="title" placeholder="Contoh: Live Streaming Tutorial" required>
+                                <input type="text" name="title" id="streamTitle"
+                                    placeholder="Contoh: Live Streaming Tutorial" required>
                             </div>
 
                             <div class="form-group">
                                 <label>🎥 Upload Video:</label>
-                                <input type="file" name="video" accept="video/*" required>
-                                <small>Format: MP4, AVI, MKV, MOV, FLV, WMV, WEBM (Max 5GB)</small>
+                                <input type="file" name="video" id="videoInput" accept="video/*" style="display:none;">
+
+                                <div id="videoSelectBox"
+                                    style="border: 2px dashed #e94560; padding: 30px; text-align: center; border-radius: 10px; cursor: pointer; background: #16213e;">
+                                    <p style="font-size: 48px; margin: 0;">📹</p>
+                                    <p style="margin: 10px 0; color: #aaa;">Klik untuk pilih video</p>
+                                    <small style="color: #888;">MP4, AVI, MKV, MOV, FLV, WMV, WEBM (Max 5GB)</small>
+                                </div>
+
+                                <div id="videoPreview"
+                                    style="display:none; background: #16213e; padding: 20px; border-radius: 10px; margin-top: 10px;">
+                                    <div
+                                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                                        <div>
+                                            <p style="margin: 0; color: #00e676; font-weight: bold;">✅ Video dipilih:
+                                            </p>
+                                            <p id="videoFileName"
+                                                style="margin: 5px 0 0 0; color: #aaa; font-size: 14px;"></p>
+                                            <p id="videoFileSize"
+                                                style="margin: 5px 0 0 0; color: #888; font-size: 12px;"></p>
+                                        </div>
+                                        <button type="button" id="changeVideoBtn" class="btn-secondary"
+                                            style="padding: 8px 16px;">🔄 Ganti Video</button>
+                                    </div>
+
+                                    <div id="uploadProgressBox" style="display:none;">
+                                        <div
+                                            style="background: #0f3460; height: 30px; border-radius: 15px; overflow: hidden; margin-bottom: 10px;">
+                                            <div id="uploadProgressBar"
+                                                style="height: 100%; background: linear-gradient(90deg, #00e676, #00c853); width: 0%; transition: width 0.3s; display: flex; align-items: center; justify-content: center;">
+                                                <span id="uploadProgressText"
+                                                    style="color: white; font-weight: bold; font-size: 14px;">0%</span>
+                                            </div>
+                                        </div>
+                                        <div
+                                            style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                                            <span style="color: #aaa; font-size: 13px;" id="uploadSize">0 MB / 0
+                                                MB</span>
+                                            <span style="color: #00e676; font-size: 13px;" id="uploadStatus">⚡
+                                                Uploading...</span>
+                                        </div>
+                                        <button type="button" id="cancelUploadBtn" class="btn-secondary">❌ Cancel
+                                            Upload</button>
+                                    </div>
+
+                                    <div id="uploadComplete" style="display:none; text-align: center; padding: 15px;">
+                                        <p style="color: #00e676; font-size: 18px; margin: 0;">✅ Video berhasil
+                                            diupload!</p>
+                                        <p style="color: #888; font-size: 12px; margin: 5px 0 0 0;">Silakan isi form
+                                            lainnya</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label>🔑 YouTube Stream Key:</label>
+                                <input type="text" name="streamKey" id="streamKey"
+                                    placeholder="xxxx-xxxx-xxxx-xxxx-xxxx" required>
+                                <small>Dapatkan dari YouTube Studio → Go Live → Stream Key</small>
+                            </div>
+
+                            <div class="form-group">
+                                <label>📡 YouTube RTMP URL:</label>
+                                <input type="text" name="rtmpUrl" id="rtmpUrl"
+                                    placeholder="rtmp://a.rtmp.youtube.com/live2"
+                                    value="rtmp://a.rtmp.youtube.com/live2">
+                                <small>Default: rtmp://a.rtmp.youtube.com/live2 (Primary) atau
+                                    rtmp://b.rtmp.youtube.com/live2 (Backup)</small>
                             </div>
 
                             <div class="form-row">
                                 <div class="form-group">
                                     <label>🕐 Tanggal & Jam Mulai:</label>
-                                    <input type="datetime-local" name="startTime" required>
+                                    <input type="datetime-local" name="startTime" id="startTime" required>
                                 </div>
 
                                 <div class="form-group">
                                     <label>🕐 Tanggal & Jam Selesai:</label>
-                                    <input type="datetime-local" name="endTime" required>
+                                    <input type="datetime-local" name="endTime" id="endTime" required>
                                 </div>
                             </div>
 
                             <div class="form-group">
                                 <label class="checkbox-label">
-                                    <input type="checkbox" name="isLooping">
+                                    <input type="checkbox" name="isLooping" id="isLooping">
                                     <span>🔄 Loop Video (streaming berulang)</span>
                                 </label>
                             </div>
 
-                            <button type="submit" class="btn-primary">🚀 Jadwalkan Stream</button>
+                            <button type="submit" id="submitBtn" class="btn-primary" disabled
+                                style="opacity: 0.5; cursor: not-allowed;">🚀 Jadwalkan Stream</button>
+                            <p id="formWarning"
+                                style="color: #e94560; font-size: 13px; margin-top: 10px; display: none;">⚠️ Lengkapi
+                                semua field dan tunggu video selesai diupload</p>
                         </form>
+
                     </div>
 
                     <!-- Channels Content -->

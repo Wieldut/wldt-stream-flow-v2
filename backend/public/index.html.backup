@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WLDT STREAM FLOW</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+    <div id="app">
+        <!-- Login Page -->
+        <div id="loginPage" class="page active">
+            <div class="login-container">
+                <h1>🎬 WLDT STREAM FLOW</h1>
+                <p class="subtitle">Live Streaming Management System</p>
+                <form id="loginForm">
+                    <input type="email" id="loginEmail" placeholder="Email" required>
+                    <input type="password" id="loginPassword" placeholder="Password" required>
+                    <button type="submit">Login</button>
+                </form>
+                <p class="help-text">Default: admin@wldt.com / admin123</p>
+            </div>
+        </div>
+
+        <!-- Dashboard Page -->
+        <div id="dashboardPage" class="page">
+            <div class="navbar">
+                <h2>🎬 WLDT STREAM FLOW</h2>
+                <div class="nav-right">
+                    <span id="userInfo"></span>
+                    <button onclick="logout()">Logout</button>
+                </div>
+            </div>
+
+            <div class="container">
+                <div class="sidebar" id="sidebar">
+                    <div class="menu-item active" onclick="showPage('dashboard')">
+                        <span>📊</span> Dashboard
+                    </div>
+                    <div class="menu-item" onclick="showPage('newStream')">
+                        <span>➕</span> Schedule New Live
+                    </div>
+                    <div class="menu-item" onclick="showPage('channels')">
+                        <span>📺</span> Daftar Channel
+                    </div>
+                </div>
+
+                <div class="content">
+                    <!-- Dashboard Content -->
+                    <div id="dashboard" class="content-page active">
+                        <h3>Dashboard Live Streaming</h3>
+
+                        <div class="stats">
+                            <div class="stat-box stat-running">
+                                <h4 id="runningCount">0</h4>
+                                <p>🟢 Running</p>
+                            </div>
+                            <div class="stat-box stat-scheduled">
+                                <h4 id="scheduledCount">0</h4>
+                                <p>🟡 Scheduled</p>
+                            </div>
+                            <div class="stat-box stat-completed">
+                                <h4 id="completedCount">0</h4>
+                                <p>🔵 Completed</p>
+                            </div>
+                        </div>
+
+                        <div class="stream-table">
+                            <h4>Live Streaming List</h4>
+                            <div class="table-container">
+                                <table id="streamTable">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>Judul Live</th>
+                                            <th>File</th>
+                                            <th>Stream Key</th>
+                                            <th>Durasi</th>
+                                            <th>Jadwal Mulai</th>
+                                            <th>Status</th>
+                                            <th>Countdown</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="streamTableBody">
+                                        <tr>
+                                            <td colspan="9" class="loading">Loading streams...</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- New Stream Content -->
+                    <div id="newStream" class="content-page">
+                        <h3>Schedule New Live Stream</h3>
+
+                        <form id="newStreamForm" enctype="multipart/form-data">
+                            <div class="form-group">
+                                <label>📝 Judul Live:</label>
+                                <input type="text" name="title" placeholder="Contoh: Live Streaming Tutorial" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>🎥 Upload Video:</label>
+                                <input type="file" name="video" accept="video/*" required>
+                                <small>Format: MP4, AVI, MKV, MOV, FLV, WMV, WEBM (Max 5GB)</small>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>🕐 Tanggal & Jam Mulai:</label>
+                                    <input type="datetime-local" name="startTime" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label>🕐 Tanggal & Jam Selesai:</label>
+                                    <input type="datetime-local" name="endTime" required>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" name="isLooping">
+                                    <span>🔄 Loop Video (streaming berulang)</span>
+                                </label>
+                            </div>
+
+                            <button type="submit" class="btn-primary">🚀 Jadwalkan Stream</button>
+                        </form>
+                    </div>
+
+                    <!-- Channels Content -->
+                    <div id="channels" class="content-page">
+                        <h3>Daftar Channel</h3>
+                        <button class="btn-primary" onclick="showAddChannelForm()">+ Tambah Channel Baru</button>
+
+                        <div id="addChannelForm" style="display:none; margin-top: 20px;">
+                            <form id="channelForm">
+                                <div class="form-group">
+                                    <label>Nama Channel:</label>
+                                    <input type="text" name="name" placeholder="Contoh: Channel Gaming" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Deskripsi:</label>
+                                    <textarea name="description" placeholder="Deskripsi channel..." rows="3"></textarea>
+                                </div>
+                                <button type="submit" class="btn-primary">Simpan</button>
+                                <button type="button" class="btn-secondary"
+                                    onclick="hideAddChannelForm()">Batal</button>
+                            </form>
+                        </div>
+
+                        <div id="channelList" style="margin-top: 20px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingOverlay" class="loading-overlay" style="display:none;">
+        <div class="spinner"></div>
+        <p>Processing...</p>
+    </div>
+
+    <script src="/js/app.js"></script>
+</body>
+
+</html>

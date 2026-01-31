@@ -15,16 +15,28 @@ const getVideoDuration = (filePath) => {
     });
 };
 
+//CREATE STREAM BARU
 exports.createStream = async (req, res) => {
     try {
-        const { title, startTime, endTime, isLooping, channelId } = req.body;
+        const { title, startTime, endTime, isLooping, channelId, streamKey, rtmpUrl } = req.body;
+
+        console.log('📥 Create stream request:', { title, streamKey, rtmpUrl });
 
         if (!req.file) {
             return res.status(400).json({ success: false, message: 'Video file required' });
         }
 
+        if (!streamKey || streamKey.trim() === '') {
+            return res.status(400).json({ success: false, message: 'YouTube Stream Key required' });
+        }
+
         const duration = await getVideoDuration(req.file.path);
-        const streamKey = generateStreamKey();
+
+        // Use custom RTMP URL or default YouTube
+        const finalRtmpUrl = rtmpUrl || 'rtmp://a.rtmp.youtube.com/live2';
+        const fullStreamUrl = `${finalRtmpUrl}/${streamKey}`;
+
+        console.log('🎬 Stream URL:', fullStreamUrl);
 
         const stream = new Stream({
             title,
@@ -32,16 +44,19 @@ exports.createStream = async (req, res) => {
             filePath: req.file.path,
             fileSize: req.file.size,
             duration: Math.floor(duration),
-            streamKey,
+            streamKey: streamKey,
             channelId: channelId || null,
             startTime: new Date(startTime),
             endTime: new Date(endTime),
             isLooping: isLooping === 'true',
             status: 'scheduled',
+            streamUrl: fullStreamUrl,
             createdBy: req.userId
         });
 
         await stream.save();
+
+        console.log('✅ Stream created:', stream._id);
 
         res.status(201).json({
             success: true,
@@ -50,7 +65,7 @@ exports.createStream = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Error creating stream:', error);
+        console.error('❌ Error creating stream:', error);
         res.status(500).json({ success: false, message: error.message });
     }
 };

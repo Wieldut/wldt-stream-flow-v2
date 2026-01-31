@@ -30,7 +30,9 @@ class FFmpegService {
                 throw new Error('Video file not found');
             }
 
-            const rtmpUrl = `${process.env.RTMP_SERVER}/${stream.streamKey}`;
+            // Use streamUrl from database (YouTube URL + Stream Key)
+            const rtmpUrl = stream.streamUrl || `${process.env.RTMP_SERVER}/${stream.streamKey}`;
+
 
             const preset = process.env.FFMPEG_PRESET || 'ultrafast';
             const maxBitrate = process.env.VIDEO_MAX_BITRATE || '1500k';
