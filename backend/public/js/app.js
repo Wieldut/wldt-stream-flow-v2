@@ -48,6 +48,80 @@ document.addEventListener('DOMContentLoaded', () => {
     let uploadedVideoData = null;
     let uploadXHR = null;
 
+    // Google Drive state
+    let googleDriveUrlValid = false;
+
+
+    // Video source toggles
+    const sourceUpload = document.getElementById('sourceUpload');
+    const sourceGdrive = document.getElementById('sourceGdrive');
+    const uploadSection = document.getElementById('uploadSection');
+    const gdriveSection = document.getElementById('gdriveSection');
+
+    if (sourceUpload && uploadSection && gdriveSection) {
+        sourceUpload.addEventListener('change', function () {
+            if (this.checked) {
+                uploadSection.style.display = 'block';
+                gdriveSection.style.display = 'none';
+                googleDriveUrlValid = false;
+                if (typeof validateForm === 'function') validateForm();
+            }
+        });
+    }
+
+    if (sourceGdrive && uploadSection && gdriveSection) {
+        sourceGdrive.addEventListener('change', function () {
+            if (this.checked) {
+                uploadSection.style.display = 'none';
+                gdriveSection.style.display = 'block';
+                uploadedVideoData = null;
+                if (typeof validateForm === 'function') validateForm();
+            }
+        });
+    }
+
+    // Google Drive URL validation
+    const googleDriveUrlInput = document.getElementById('googleDriveUrl');
+    const gdrivePreview = document.getElementById('gdrivePreview');
+    const gdriveUrlDisplay = document.getElementById('gdriveUrlDisplay');
+
+    if (googleDriveUrlInput && gdrivePreview && gdriveUrlDisplay) {
+        googleDriveUrlInput.addEventListener('input', function () {
+            const url = this.value.trim();
+
+            if (url.length > 0) {
+                const isValid = url.includes('drive.google.com') &&
+                    (url.includes('/file/d/') || url.includes('id='));
+
+                if (isValid) {
+                    googleDriveUrlValid = true;
+                    gdrivePreview.style.display = 'block';
+                    gdriveUrlDisplay.textContent = url;
+                } else {
+                    googleDriveUrlValid = false;
+                    gdrivePreview.style.display = 'none';
+                }
+            } else {
+                googleDriveUrlValid = false;
+                gdrivePreview.style.display = 'none';
+            }
+
+            if (typeof validateForm === 'function') validateForm();
+        });
+    }
+
+    // Change Google Drive URL
+    const changeGdriveBtn = document.getElementById('changeGdriveBtn');
+    if (changeGdriveBtn && googleDriveUrlInput && gdrivePreview) {
+        changeGdriveBtn.addEventListener('click', function () {
+            googleDriveUrlInput.value = '';
+            gdrivePreview.style.display = 'none';
+            googleDriveUrlValid = false;
+            if (typeof validateForm === 'function') validateForm();
+            googleDriveUrlInput.focus();
+        });
+    }
+
     // Video select box click handler
     document.getElementById('videoSelectBox').addEventListener('click', () => {
         document.getElementById('videoInput').click();
@@ -157,18 +231,30 @@ document.addEventListener('DOMContentLoaded', () => {
         validateForm();
     }
 
-    // Form validation
+
+    //Form Validation
     function validateForm() {
         const title = document.getElementById('streamTitle').value.trim();
         const streamKey = document.getElementById('streamKey').value.trim();
         const startTime = document.getElementById('startTime').value;
         const endTime = document.getElementById('endTime').value;
-        const videoUploaded = uploadedVideoData !== null;
+
+        // Check video source
+        const sourceUploadElement = document.getElementById('sourceUpload');
+        const sourceGdriveElement = document.getElementById('sourceGdrive');
+
+        const isUploadMode = sourceUploadElement ? sourceUploadElement.checked : true;
+        const isGdriveMode = sourceGdriveElement ? sourceGdriveElement.checked : false;
+
+
+        const videoReady = (isUploadMode && uploadedVideoData !== null) ||
+            (isGdriveMode && googleDriveUrlValid);
 
         const submitBtn = document.getElementById('submitBtn');
         const formWarning = document.getElementById('formWarning');
 
-        const isValid = title && streamKey && startTime && endTime && videoUploaded;
+        const isValid = title && streamKey && startTime && endTime && videoReady;
+
 
         if (isValid) {
             submitBtn.disabled = false;
@@ -189,47 +275,89 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('startTime').addEventListener('change', validateForm);
     document.getElementById('endTime').addEventListener('change', validateForm);
 
-    // Form submit
-    document.getElementById('newStreamForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
+    // New Stream Form Submit Handler
+    const newStreamFormEl = document.getElementById('newStreamForm');
 
-        if (!uploadedVideoData) {
-            alert('❌ Video belum diupload!');
-            return;
-        }
+    if (newStreamFormEl) {
+        newStreamFormEl.addEventListener('submit', async (e) => {
+            e.preventDefault();
 
-        const formData = new FormData(e.target);
-        formData.append('videoPath', uploadedVideoData.path);
-        formData.append('fileName', uploadedVideoData.fileName);
-        formData.append('fileSize', uploadedVideoData.fileSize);
+            const formData = new FormData(e.target);
 
-        showLoading();
+            // Check video source with null safety
+            const sourceGdriveElement = document.getElementById('sourceGdrive');
+            const isGdriveMode = sourceGdriveElement ? sourceGdriveElement.checked : false;
 
-        try {
-            const response = await fetch(`${API_URL}/streams`, {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${TOKEN}` },
-                body: formData
-            });
+            if (isGdriveMode) {
+                // Google Drive mode
+                const googleDriveUrlElement = document.getElementById('googleDriveUrl');
 
-            const data = await response.json();
-            hideLoading();
+                if (!googleDriveUrlElement) {
+                    alert('❌ Element Google Drive URL tidak ditemukan!');
+                    console.error('googleDriveUrl element is null');
+                    return;
+                }
 
-            if (data.success) {
-                alert('✅ Stream berhasil dijadwalkan!');
-                e.target.reset();
-                resetVideoUpload();
-                showPage('dashboard');
-                loadStreams();
+                const googleDriveUrl = googleDriveUrlElement.value.trim();
+
+                if (!googleDriveUrl) {
+                    alert('❌ Google Drive URL belum diisi!');
+                    return;
+                }
+
+                formData.append('googleDriveUrl', googleDriveUrl);
             } else {
-                alert('❌ Error: ' + data.message);
-            }
-        } catch (error) {
-            hideLoading();
-            alert('❌ Error: ' + error.message);
-        }
-    });
+                // Upload mode
+                if (!uploadedVideoData) {
+                    alert('❌ Video belum diupload!');
+                    return;
+                }
 
+                formData.append('videoPath', uploadedVideoData.path);
+                formData.append('fileName', uploadedVideoData.fileName);
+                formData.append('fileSize', uploadedVideoData.fileSize);
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch(`${API_URL}/streams`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${TOKEN}` },
+                    body: formData
+                });
+
+                const data = await response.json();
+                hideLoading();
+
+                if (data.success) {
+                    alert('✅ Stream berhasil dijadwalkan!');
+                    e.target.reset();
+
+                    // Reset upload state
+                    if (typeof resetVideoUpload === 'function') {
+                        resetVideoUpload();
+                    }
+
+                    // Reset Google Drive state
+                    const googleDriveUrlElement = document.getElementById('googleDriveUrl');
+                    const gdrivePreviewElement = document.getElementById('gdrivePreview');
+                    if (googleDriveUrlElement) googleDriveUrlElement.value = '';
+                    if (gdrivePreviewElement) gdrivePreviewElement.style.display = 'none';
+                    googleDriveUrlValid = false;
+
+                    showPage('dashboard');
+                    loadStreams();
+                } else {
+                    alert('❌ Error: ' + data.message);
+                }
+            } catch (error) {
+                hideLoading();
+                alert('❌ Network error: ' + error.message);
+                console.error('Form submit error:', error);
+            }
+        });
+    }
 
     // Channel Form
     document.getElementById('channelForm').addEventListener('submit', async (e) => {
@@ -487,14 +615,35 @@ async function deleteChannel(id) {
     }
 }
 
-function showPage(page) {
+function showPage(page, event) {
+    console.log('Navigating to page:', page);
+
+    // Hide all pages
     document.querySelectorAll('.content-page').forEach(p => p.classList.remove('active'));
+
+    // Remove active from all menu items
     document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
 
-    document.getElementById(page).classList.add('active');
-    event.target.closest('.menu-item').classList.add('active');
+    // Show target page
+    const targetPageElement = document.getElementById(page);
+    if (targetPageElement) {
+        targetPageElement.classList.add('active');
+    }
 
-    if (page === 'channels') {
+    // Add active to menu item (only if event is provided)
+    if (event && event.target) {
+        const menuItem = event.target.closest('.menu-item');
+        if (menuItem) {
+            menuItem.classList.add('active');
+        }
+    }
+
+    // Load data
+    if (page === 'dashboard' && typeof loadStreams === 'function') {
+        loadStreams();
+    }
+
+    if (page === 'channels' && typeof loadChannels === 'function') {
         loadChannels();
     }
 }

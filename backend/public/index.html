@@ -106,7 +106,27 @@
                                     placeholder="Contoh: Live Streaming Tutorial" required>
                             </div>
 
+                            <!-- Video Source Selection -->
                             <div class="form-group">
+                                <label>📹 Pilih Sumber Video:</label>
+                                <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+                                    <label
+                                        style="flex: 1; padding: 15px; border: 2px solid #e94560; border-radius: 8px; cursor: pointer; text-align: center; background: #16213e;">
+                                        <input type="radio" name="videoSource" value="upload" id="sourceUpload" checked
+                                            style="margin-right: 8px;">
+                                        <span>📁 Upload File</span>
+                                    </label>
+                                    <label
+                                        style="flex: 1; padding: 15px; border: 2px solid #0f3460; border-radius: 8px; cursor: pointer; text-align: center; background: #16213e;">
+                                        <input type="radio" name="videoSource" value="gdrive" id="sourceGdrive"
+                                            style="margin-right: 8px;">
+                                        <span>☁️ Google Drive</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Upload File Section -->
+                            <div class="form-group" id="uploadSection">
                                 <label>🎥 Upload Video:</label>
                                 <input type="file" name="video" id="videoInput" accept="video/*" style="display:none;">
 
@@ -117,48 +137,52 @@
                                     <small style="color: #888;">MP4, AVI, MKV, MOV, FLV, WMV, WEBM (Max 5GB)</small>
                                 </div>
 
-                                <div id="videoPreview"
-                                    style="display:none; background: #16213e; padding: 20px; border-radius: 10px; margin-top: 10px;">
+                                <div id="videoPreview" style="display: none;">
                                     <div
-                                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                                        <div>
-                                            <p style="margin: 0; color: #00e676; font-weight: bold;">✅ Video dipilih:
-                                            </p>
-                                            <p id="videoFileName"
-                                                style="margin: 5px 0 0 0; color: #aaa; font-size: 14px;"></p>
-                                            <p id="videoFileSize"
-                                                style="margin: 5px 0 0 0; color: #888; font-size: 12px;"></p>
-                                        </div>
-                                        <button type="button" id="changeVideoBtn" class="btn-secondary"
-                                            style="padding: 8px 16px;">🔄 Ganti Video</button>
+                                        style="background: #0f3460; padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                        <p style="margin: 5px 0;"><strong id="videoFileName"></strong></p>
+                                        <p style="margin: 5px 0; color: #aaa;" id="videoFileSize"></p>
                                     </div>
 
-                                    <div id="uploadProgressBox" style="display:none;">
+                                    <div id="uploadProgressBox" style="display: none;">
+                                        <p id="uploadStatus">⬆️ Uploading...</p>
                                         <div
-                                            style="background: #0f3460; height: 30px; border-radius: 15px; overflow: hidden; margin-bottom: 10px;">
+                                            style="background: #0f3460; height: 30px; border-radius: 15px; overflow: hidden; margin: 10px 0;">
                                             <div id="uploadProgressBar"
-                                                style="height: 100%; background: linear-gradient(90deg, #00e676, #00c853); width: 0%; transition: width 0.3s; display: flex; align-items: center; justify-content: center;">
+                                                style="background: linear-gradient(90deg, #e94560, #f39c12); height: 100%; width: 0%; transition: width 0.3s; display: flex; align-items: center; justify-content: center;">
                                                 <span id="uploadProgressText"
-                                                    style="color: white; font-weight: bold; font-size: 14px;">0%</span>
+                                                    style="color: white; font-weight: bold;">0%</span>
                                             </div>
                                         </div>
-                                        <div
-                                            style="display: flex; justify-content: space-between; margin-bottom: 10px;">
-                                            <span style="color: #aaa; font-size: 13px;" id="uploadSize">0 MB / 0
-                                                MB</span>
-                                            <span style="color: #00e676; font-size: 13px;" id="uploadStatus">⚡
-                                                Uploading...</span>
-                                        </div>
-                                        <button type="button" id="cancelUploadBtn" class="btn-secondary">❌ Cancel
+                                        <p id="uploadSize" style="color: #aaa; font-size: 14px;">0 MB / 0 MB</p>
+                                        <button type="button" id="cancelUploadBtn" class="btn-danger">❌ Cancel
                                             Upload</button>
                                     </div>
 
-                                    <div id="uploadComplete" style="display:none; text-align: center; padding: 15px;">
-                                        <p style="color: #00e676; font-size: 18px; margin: 0;">✅ Video berhasil
-                                            diupload!</p>
-                                        <p style="color: #888; font-size: 12px; margin: 5px 0 0 0;">Silakan isi form
-                                            lainnya</p>
+                                    <div id="uploadComplete" style="display: none;">
+                                        <p style="color: #4caf50;">✅ Video uploaded successfully!</p>
+                                        <button type="button" id="changeVideoBtn" class="btn-secondary">🔄 Change
+                                            Video</button>
                                     </div>
+                                </div>
+                            </div>
+
+                            <!-- Google Drive Section -->
+                            <div class="form-group" id="gdriveSection" style="display: none;">
+                                <label>☁️ Google Drive URL:</label>
+                                <input type="url" id="googleDriveUrl" placeholder="https://drive.google.com/file/d/..."
+                                    style="width: 100%; padding: 12px; border: 2px solid #0f3460; border-radius: 8px; background: #16213e; color: white; font-size: 14px;">
+                                <small style="color: #888; display: block; margin-top: 8px;">
+                                    ⚠️ Pastikan file sudah di-share dengan "Anyone with the link"
+                                </small>
+                                <div id="gdrivePreview" style="display: none; margin-top: 15px;">
+                                    <div style="background: #0f3460; padding: 15px; border-radius: 8px;">
+                                        <p style="color: #4caf50;">✅ Google Drive URL siap digunakan</p>
+                                        <p id="gdriveUrlDisplay"
+                                            style="color: #aaa; font-size: 12px; word-break: break-all;"></p>
+                                    </div>
+                                    <button type="button" id="changeGdriveBtn" class="btn-secondary"
+                                        style="margin-top: 10px;">🔄 Ganti URL</button>
                                 </div>
                             </div>
 

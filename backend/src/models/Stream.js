@@ -15,6 +15,10 @@ const streamSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    r2Key: { 
+	type: String, 
+	default: null 
+    },
     fileSize: {
         type: Number,
         required: true

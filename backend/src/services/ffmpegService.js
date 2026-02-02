@@ -100,27 +100,58 @@ class FFmpegService {
                         });
                     }
                 })
+
                 .on('end', async () => {
                     console.log(`✅ Stream ${streamId} ended`);
 
-                    if (stream.isLooping && Date.now() < stream.endTime.getTime()) {
-                        console.log(`🔄 Will restart looping stream`);
-                    } else {
-                        await Stream.findByIdAndUpdate(streamId, {
-                            status: 'completed',
-                            actualEndTime: new Date()
-                        });
-
-                        this.activeStreams.delete(streamId);
-
-                        if (global.wss) {
-                            this.broadcast({
-                                type: 'stream:ended',
-                                data: { streamId }
+                    try {
+                        if (stream.isLooping && Date.now() < stream.endTime.getTime()) {
+                            console.log(`🔄 Will restart looping stream`);
+                        } else {
+                            // Update stream status
+                            await Stream.findByIdAndUpdate(streamId, {
+                                status: 'completed',
+                                actualEndTime: new Date()
                             });
+
+                            // Remove from active streams
+                            this.activeStreams.delete(streamId);
+
+                            // Auto-delete video file after 5 minutes (only local files)
+                            if (stream.filePath && !stream.r2Key) {
+                                console.log('🗑️  Scheduling auto-delete for:', stream.filePath);
+
+                                setTimeout(() => {
+                                    const path = require('path');
+
+                                    let fullPath;
+                                    if (path.isAbsolute(stream.filePath)) {
+                                        fullPath = stream.filePath;
+                                    } else {
+                                        fullPath = path.join(__dirname, '../../', stream.filePath);
+                                    }
+
+                                    if (fs.existsSync(fullPath)) {
+                                        fs.unlinkSync(fullPath);
+                                        console.log('✅ Video file auto-deleted after stream ended:', stream.filePath);
+                                    } else {
+                                        console.log('⚠️  Video file not found for auto-delete:', fullPath);
+                                    }
+                                }, 5 * 60 * 1000); // 5 minutes delay
+                            }
+
+                            // Broadcast to WebSocket
+                            if (global.wss) {
+                                this.broadcast({
+                                    type: 'stream:ended',
+                                    data: { streamId }
+                                });
+                            }
                         }
+                    } catch (error) {
+                        console.error('❌ Error in stream end handler:', error);
                     }
-                });
+                })
 
             command.run();
             this.activeStreams.set(streamId, command);
@@ -141,12 +172,33 @@ class FFmpegService {
                 command.kill('SIGKILL');
                 this.activeStreams.delete(streamId);
 
-                await Stream.findByIdAndUpdate(streamId, {
+                const stream = await Stream.findByIdAndUpdate(streamId, {
                     status: 'stopped',
                     actualEndTime: new Date()
                 });
 
                 console.log(`🛑 Stream ${streamId} stopped`);
+
+                // Auto-delete video file when manually stopped
+                if (stream && stream.filePath && !stream.r2Key) {
+                    console.log('🗑️  Scheduling auto-delete for manually stopped stream:', stream.filePath);
+
+                    setTimeout(() => {
+                        const path = require('path');
+
+                        let fullPath;
+                        if (path.isAbsolute(stream.filePath)) {
+                            fullPath = stream.filePath;
+                        } else {
+                            fullPath = path.join(__dirname, '../../', stream.filePath);
+                        }
+
+                        if (fs.existsSync(fullPath)) {
+                            fs.unlinkSync(fullPath);
+                            console.log('✅ Video file auto-deleted after manual stop:', stream.filePath);
+                        }
+                    }, 2 * 60 * 1000); // 2 minutes delay for manual stop
+                }
 
                 if (global.wss) {
                     this.broadcast({
@@ -164,6 +216,7 @@ class FFmpegService {
             throw error;
         }
     }
+
 
     getActiveStreams() {
         return Array.from(this.activeStreams.keys());

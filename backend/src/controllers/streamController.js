@@ -1,8 +1,10 @@
 const Stream = require('../models/Stream');
 const ffmpegService = require('../services/ffmpegService');
+const googleDriveService = require('../services/googleDriveService');
 const crypto = require('crypto');
 const ffmpeg = require('fluent-ffmpeg');
 const fs = require('fs');
+const r2Service = require('../services/r2Service');
 
 const generateStreamKey = () => crypto.randomBytes(12).toString('hex');
 
@@ -16,41 +18,107 @@ const getVideoDuration = (filePath) => {
 };
 
 //CREATE STREAM BARU
+
 exports.createStream = async (req, res) => {
     try {
-        const { title, startTime, endTime, isLooping, channelId, streamKey, rtmpUrl } = req.body;
-
-        console.log('📥 Create stream request:', { title, streamKey, rtmpUrl });
-
-        if (!req.file) {
-            return res.status(400).json({ success: false, message: 'Video file required' });
-        }
+        const { title, startTime, endTime, isLooping, channelId, streamKey, rtmpUrl, googleDriveUrl } = req.body;
 
         if (!streamKey || streamKey.trim() === '') {
             return res.status(400).json({ success: false, message: 'YouTube Stream Key required' });
         }
 
-        const duration = await getVideoDuration(req.file.path);
+        let videoFile = null;
+        let isFromGoogleDrive = false;
 
-        // Use custom RTMP URL or default YouTube
+        // CASE 1: Google Drive URL
+        if (googleDriveUrl && googleDriveUrl.trim() !== '') {
+            console.log('📥 Downloading from Google Drive...');
+            console.log('🔗 URL:', googleDriveUrl);
+
+            try {
+                const downloadResult = await googleDriveService.downloadFile(googleDriveUrl);
+
+                videoFile = {
+                    path: downloadResult.filePath,
+                    originalname: downloadResult.fileName,
+                    filename: downloadResult.fileName,
+                    size: downloadResult.fileSize
+                };
+
+                isFromGoogleDrive = true;
+                console.log('✅ Google Drive download complete');
+
+            } catch (error) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Google Drive download failed: ${error.message}`
+                });
+            }
+        }
+        // CASE 2: Direct file upload
+        else if (req.file) {
+            videoFile = req.file;
+            console.log('📁 Using uploaded file');
+        }
+        // CASE 3: No video source
+        else {
+            return res.status(400).json({
+                success: false,
+                message: 'Please provide either video file or Google Drive URL'
+            });
+        }
+
+        console.log('📹 Processing video...');
+        console.log('📁 File:', videoFile.originalname, '|', (videoFile.size / 1024 / 1024).toFixed(2), 'MB');
+
+        // Get duration
+        const duration = await getVideoDuration(videoFile.path);
+
+        let videoUrl = videoFile.path;
+        let r2Key = null;
+
+        // Upload to R2 if enabled
+        if (r2Service.isEnabled()) {
+            console.log('☁️  R2 enabled, uploading to Cloudflare R2...');
+
+            try {
+                const r2Upload = await r2Service.uploadFile(videoFile.path, videoFile.filename);
+
+                if (r2Upload.success) {
+                    videoUrl = r2Upload.url;
+                    r2Key = r2Upload.key;
+                    console.log('✅ Video uploaded to R2 successfully');
+
+                    // Delete local file after R2 upload (only for Google Drive downloads)
+                    if (isFromGoogleDrive && fs.existsSync(videoFile.path)) {
+                        fs.unlinkSync(videoFile.path);
+                        console.log('🗑️  Local temp file deleted');
+                    }
+                }
+            } catch (r2Error) {
+                console.error('❌ R2 upload error:', r2Error.message);
+                console.log('📁 Fallback to local storage');
+            }
+        } else {
+            console.log('📁 R2 disabled, using local storage');
+        }
+
         const finalRtmpUrl = rtmpUrl || 'rtmp://a.rtmp.youtube.com/live2';
-        const fullStreamUrl = `${finalRtmpUrl}/${streamKey}`;
-
-        console.log('🎬 Stream URL:', fullStreamUrl);
 
         const stream = new Stream({
             title,
-            fileName: req.file.originalname,
-            filePath: req.file.path,
-            fileSize: req.file.size,
+            fileName: videoFile.originalname,
+            filePath: videoUrl,
+            r2Key: r2Key,
+            fileSize: videoFile.size,
             duration: Math.floor(duration),
-            streamKey: streamKey,
+            streamKey: streamKey.trim(),
             channelId: channelId || null,
             startTime: new Date(startTime),
             endTime: new Date(endTime),
             isLooping: isLooping === 'true',
             status: 'scheduled',
-            streamUrl: fullStreamUrl,
+            streamUrl: `${finalRtmpUrl}/${streamKey.trim()}`,
             createdBy: req.userId
         });
 
@@ -132,28 +200,74 @@ exports.updateStream = async (req, res) => {
     }
 };
 
+// Delete Stream
 exports.deleteStream = async (req, res) => {
     try {
-        const stream = await Stream.findById(req.params.id);
+        const streamId = req.params.id;
+
+        console.log('🗑️  Delete request for stream:', streamId);
+
+        // Find stream
+        const stream = await Stream.findById(streamId);
 
         if (!stream) {
-            return res.status(404).json({ success: false, message: 'Stream not found' });
+            return res.status(404).json({
+                success: false,
+                message: 'Stream not found'
+            });
         }
 
-        if (stream.status === 'running') {
-            await ffmpegService.stopStream(stream._id.toString());
+        console.log('📹 Deleting stream:', stream.title);
+
+        // Stop FFmpeg if running
+        if (stream.status === 'running' && stream.processId) {
+            try {
+                process.kill(stream.processId, 'SIGTERM');
+                console.log('✅ FFmpeg process killed:', stream.processId);
+            } catch (err) {
+                console.log('⚠️  Could not kill process:', err.message);
+            }
         }
 
-        if (fs.existsSync(stream.filePath)) {
-            fs.unlinkSync(stream.filePath);
+        // Delete video file from VPS
+        if (stream.videoPath) {
+            const fs = require('fs');
+            const path = require('path');
+
+            // Handle both absolute and relative paths
+            let fullPath;
+            if (path.isAbsolute(stream.videoPath)) {
+                fullPath = stream.videoPath;
+            } else {
+                fullPath = path.join(__dirname, '../../', stream.videoPath);
+            }
+
+            console.log('🗑️  Deleting video file:', fullPath);
+
+            if (fs.existsSync(fullPath)) {
+                fs.unlinkSync(fullPath);
+                console.log('✅ Video file deleted');
+            } else {
+                console.log('⚠️  Video file not found:', fullPath);
+            }
         }
 
-        await stream.deleteOne();
+        // Delete stream from database
+        await Stream.findByIdAndDelete(streamId);
 
-        res.json({ success: true, message: 'Stream deleted' });
+        console.log('✅ Stream deleted from database');
+
+        res.json({
+            success: true,
+            message: 'Stream and video file deleted successfully'
+        });
 
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        console.error('❌ Delete stream error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to delete stream: ' + error.message
+        });
     }
 };
 
