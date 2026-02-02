@@ -27,22 +27,26 @@
 ### Ubuntu/Debian Server
 
 ```bash
-# Clone and install
+# Step 1: Clone
 git clone https://github.com/YOUR_USERNAME/wldt-stream-flow.git
 cd wldt-stream-flow
+
+# Step 2: Install dependencies
 sudo bash install.sh
 
-## 🚀 Start Application
+# Step 3: Configure (IMPORTANT!)
+nano backend/.env
+# Edit: JWT_SECRET, MONGODB_URI, RTMP_SERVER, etc.
+# Save: Ctrl+X, Y, Enter
 
-```bash
-# Start backend
+# Step 4: Start application
 cd backend
 pm2 start server.js --name wldt-backend
-
-# Save PM2 config
 pm2 save
 pm2 startup
 
-# Check status
+# Step 5: Verify
 pm2 list
 pm2 logs wldt-backend
+
+# Access: http://YOUR_SERVER_IP:5000
