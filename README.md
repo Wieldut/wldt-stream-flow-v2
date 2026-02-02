@@ -2,6 +2,7 @@
 
 🚀 YouTube Live Streaming Scheduler with FFmpeg - **One-Command Installation**
 
+![Version](https://img.shields.io/badge/version-2.1.0-blue)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ## ✨ Features
